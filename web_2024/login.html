@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <style type="text/css">
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            display: flex;
+            justify-content: space-between;
+            width: 850px;
+        }
+
+        .login-container {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 300px;
+            text-align: center;
+        }
+
+        input {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .status {
+            margin-top: 10px;
+            color: red;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- First Login Form for Admin -->
+        <div class="login-container">
+            <h2>Είσοδος Διαχειριστή</h2>
+            <form id="admin-login-form">
+                <label for="admin_username">Όνομα Χρήστη:</label>
+                <input type="text" id="admin_username" name="admin_username" required>
+            
+                <label for="password">Κωδικός Πρόσβασης:</label>
+                <input type="password" id="password" name="password" required>
+            
+                <button type="submit">Σύνδεση</button>
+            </form>
+            <div class="status" id="admin-status"></div>
+        </div>
+
+        <!-- Second Login Form for Rescuer -->
+        <div class="login-container">
+            <h2>Είσοδος Διασώστη</h2>
+            <form id="rescuer-login-form">
+                <label for="username">Όνομα Χρήστη:</label>
+                <input type="text" id="username" name="username" required>
+            
+                <label for="password">Κωδικός Πρόσβασης:</label>
+                <input type="password" id="password" name="password" required>
+            
+                <button type="submit">Σύνδεση</button>
+            </form>
+            <div class="status" id="rescuer-status"></div>
+        </div>
+    </div>
+
+    <script>
+        // Admin Login with AJAX
+        document.getElementById('admin-login-form').addEventListener('submit', function(event) {
+            event.preventDefault();  // Prevent the form from submitting the traditional way
+
+            const formData = new FormData(this);
+
+            fetch('login.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.text())
+            .then(data => {
+                if (data.includes('Location:')) {
+                    window.location.href = 'map.html';
+                } else {
+                    document.getElementById('admin-status').innerText = data;
+                }
+            })
+            .catch(error => {
+                document.getElementById('admin-status').innerText = 'Σφάλμα κατά την αποστολή.';
+                console.error('Error:', error);
+            });
+        });
+
+        // Rescuer Login with AJAX
+        document.getElementById('rescuer-login-form').addEventListener('submit', function(event) {
+            event.preventDefault();  // Prevent the form from submitting the traditional way
+
+            const formData = new FormData(this);
+
+            fetch('login_rescuer.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.text())
+            .then(data => {
+                if (data.includes('Location:')) {
+                    window.location.href = 'rescuer.html';
+                } else {
+                    document.getElementById('rescuer-status').innerText = data;
+                }
+            })
+            .catch(error => {
+                document.getElementById('rescuer-status').innerText = 'Σφάλμα κατά την αποστολή.';
+                console.error('Error:', error);
+            });
+        });
+    </script>
+</body>
+</html>

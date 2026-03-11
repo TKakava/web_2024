@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Διαχείριση Αποθήκης</title>
+    <link rel="stylesheet" href="styles.css">
+    <style type="text/css">
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            flex-direction: column;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 600px;
+            text-align: center;
+            position: fixed;
+            top:20px;
+            left:300px;
+            
+        }
+        .container_1 {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 600px;
+            text-align: center;
+            position: fixed;
+            top:20px;
+            left: 1050px;
+            
+        }
+        form {
+            margin-bottom: 20px;
+        }
+
+        input,
+        textarea,
+        select {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #4cae4c;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        .inventory-list ul {
+            list-style-type: none;
+            padding: 0;
+            text-align: left;
+        }
+
+        .inventory-list li {
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Διαχείριση Αποθήκης</h2>
+
+      
+        <form action="add_category.php" method="POST">
+            <h3>Προσθήκη Νέας Κατηγορίας</h3>
+            <input type="text" name="category_name" placeholder="Όνομα Κατηγορίας" required>
+            <button type="submit">Προσθήκη Κατηγορίας</button>
+        </form>
+
+    
+        <form action="add_product.php" method="POST">
+            <h3>Προσθήκη Νέου Προϊόντος</h3>
+            <input type="text" name="product_name" placeholder="Όνομα Προϊόντος" required>
+            <textarea name="description" placeholder="Περιγραφή"></textarea>
+            <input type="number" name="quantity" placeholder="Ποσότητα" required>
+            <select id="category-select" name="category_id" required>
+                <option value="">Επιλέξτε Κατηγορία</option>
+            </select>
+            <button type="submit">Προσθήκη Προϊόντος</button>
+        </form>
+
+
+     
+
+     
+        <div class="inventory-list">
+            <h3>Φόρτωση Δεδομένων από JSON</h3>
+            <input type="file" id="jsonFile" accept=".json">
+            <button id="uploadButton">Φόρτωση</button>
+            <div id="uploadStatus"></div>
+        </div>
+    </div>
+    <div class="container_1">
+   <div class="inventory-list">
+            <h3>Υπάρχουσες Κατηγορίες και Προϊόντα</h3>
+            <ul id="product-list">
+               
+            </ul>
+        </div>
+    </div>
+    <script>
+    
+        fetch('get_categories.php')
+            .then(response => response.json())
+            .then(data => {
+                const categorySelect = document.getElementById('category-select');
+                data.forEach(category => {
+                    const option = document.createElement('option');
+                    option.value = category.id;
+                    option.textContent = category.name;
+                    categorySelect.appendChild(option);
+                });
+            })
+            .catch(error => console.error('Error fetching categories:', error));
+
+       
+        fetch('get_products.php')
+            .then(response => response.json())
+            .then(data => {
+                const productList = document.getElementById('product-list');
+                productList.innerHTML = '';
+                data.forEach(product => {
+                    const listItem = document.createElement('li');
+                    listItem.textContent = `${product.category_name} - ${product.product_name} (Ποσότητα: ${product.quantity})`;
+                    productList.appendChild(listItem);
+                });
+            })
+            .catch(error => console.error('Error fetching products:', error));
+
+            document.getElementById('uploadButton').addEventListener('click', function () {
+            const jsonFileInput = document.getElementById('jsonFile');
+            const file = jsonFileInput.files[0];
+
+            if (file) {
+                const formData = new FormData();
+                formData.append('json_file', file);
+
+                fetch('upload_json.php', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.text())
+                .then(data => {
+                    document.getElementById('uploadStatus').innerText = data;
+                })
+                .catch(error => {
+                    document.getElementById('uploadStatus').innerText = 'Σφάλμα κατά την αποστολή του αρχείου!';
+                    console.error('Error uploading file:', error);
+                });
+            } else {
+                document.getElementById('uploadStatus').innerText = 'Παρακαλώ επιλέξτε ένα αρχείο!';
+            }
+        });
+    </script>
+</body>
+</html>

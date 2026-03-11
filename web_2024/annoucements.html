@@ -1,0 +1,30 @@
+<h2>Ανακοινώσεις</h2>
+<ul>
+    <?php
+    include 'db_connection.php';
+    $result = $conn->query("SELECT * FROM announcements ORDER BY created_at DESC");
+    while ($row = $result->fetch_assoc()) {
+        echo "<li>
+                <h3>".$row['title']."</h3>
+                <p>".$row['description']."</p>
+                <form action='offer_item.php' method='POST'>
+                    <input type='hidden' name='announcement_id' value='".$row['id']."'>
+                    <label for='item_name'>Επιλέξτε είδος:</label>
+                    <input type='text' name='item_name' required list='items-list'>
+                    <datalist id='items-list'>
+                  
+                        <?php
+                        $result_items = $conn->query("SELECT name FROM products");
+                        while ($item = $result_items->fetch_assoc()) {
+                            echo "<option value='".$item['name']."'>";
+                        }
+                        ?>
+                    </datalist>
+                    <label for='quantity'>Ποσότητα:</label>
+                    <input type='number' name='quantity' required>
+                    <button type='submit'>Προσφορά</button>
+                </form>
+              </li>";
+    }
+    ?>
+</ul>

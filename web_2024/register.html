@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Δημιουργία Λογαριασμού</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f2f2f2;
+        }
+        h2 {
+            text-align: center;
+        }
+        form {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            max-width: 500px;
+            margin: 0 auto;
+            box-shadow: 0px 0px 10px rgba(0, 0, 0, 0.1);
+        }
+        input[type="text"], input[type="password"], input[type="tel"] {
+            width: 90%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #map {
+            height: 400px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .coordinates {
+            display: none;
+        }
+        #message {
+            margin-top: 20px;
+            text-align: center;
+        }
+    </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+</head>
+<body>
+
+<h2>Δημιουργία Λογαριασμού</h2>
+
+<form id="registerForm">
+    <label for="fullname">Ονοματεπώνυμο:</label>
+    <input type="text" id="fullname" name="fullname" required>
+
+    <label for="phone">Τηλέφωνο:</label>
+    <input type="tel" id="phone" name="phone" required>
+
+    <label for="username">Όνομα Χρήστη:</label>
+    <input type="text" id="username" name="username" required>
+
+    <label for="password">Κωδικός:</label>
+    <input type="password" id="password" name="password" required>
+
+    <div id="map"></div>
+
+    <input type="hidden" id="latitude" name="latitude">
+    <input type="hidden" id="longitude" name="longitude">
+
+    <button type="submit">Δημιουργία Λογαριασμού</button>
+</form>
+
+<div id="message"></div>
+
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script>
+
+    const map = L.map('map').setView([37.9838, 23.7275], 12); 
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+
+
+    let marker = L.marker([37.9838, 23.7275], {draggable: true}).addTo(map);
+
+    
+    marker.on('dragend', function(e) {
+        const latLng = marker.getLatLng();
+        document.getElementById('latitude').value = latLng.lat;
+        document.getElementById('longitude').value = latLng.lng;
+    });
+
+    
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            
+         
+            map.setView([lat, lng], 15);
+            marker.setLatLng([lat, lng]);
+
+            
+            document.getElementById('latitude').value = lat;
+            document.getElementById('longitude').value = lng;
+        }, function() {
+            alert("Δεν ήταν δυνατή η πρόσβαση στην τοποθεσία σας. Θα χρησιμοποιηθεί η Αθήνα ως προεπιλεγμένη τοποθεσία.");
+        });
+    } else {
+        alert("Το πρόγραμμα περιήγησής σας δεν υποστηρίζει geolocation.");
+    }
+
+
+    document.getElementById('registerForm').addEventListener('submit', function(event) {
+        event.preventDefault(); 
+
+        const formData = new FormData(this); 
+
+       
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "register_citizen.php", true);
+        xhr.onload = function () {
+            if (xhr.status === 200) {
+                document.getElementById('message').innerText = xhr.responseText; 
+            } else {
+                document.getElementById('message').innerText = "Σφάλμα κατά την εγγραφή.";
+            }
+        };
+        xhr.send(formData);
+    });
+</script>
+
+</body>
+</html>

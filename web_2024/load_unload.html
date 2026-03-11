@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Διαχείριση Φορτίου</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        .nav-bar {
+            background-color: #333;
+            color: #fff;
+            padding: 10px;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+        }
+        .nav-bar .right {
+            float: right;
+            display: flex;
+            justify-content: space-between;
+            width: 20%; 
+        }
+        .nav-bar .right div {
+            width: 50%;
+        }
+        .content {
+            margin-top: 80px; 
+            display: flex;
+            justify-content: space-between;
+        }
+        .warehouse, .vehicle {
+            flex: 1;
+            margin: 20px;
+            padding: 20px;
+            border: 1px solid #ccc;
+        }
+        h2 {
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        table, th, td {
+            border: 1px solid black;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <div class="right">
+            <div>
+                <strong>Username:</strong> <span id="rescuer-username">Φόρτωση...</span><br>
+                <strong>ID:</strong> <span id="rescuer-id">Φόρτωση...</span>
+            </div>
+            <div>
+                <strong>Vehicle Username:</strong> <span id="vehicle-username">Φόρτωση...</span><br>
+                <strong>Vehicle ID:</strong> <span id="vehicle-id">Φόρτωση...</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="warehouse">
+            <h2>Αποθήκη</h2>
+            <table id="warehouseTable">
+                <thead>
+                    <tr>
+                        <th>Κατηγορία</th>
+                        <th>Όνομα Προϊόντος</th>
+                        <th>Ποσότητα</th>
+                    </tr>
+                </thead>
+                <tbody>
+                   
+                </tbody>
+            </table>
+
+            <h3>Φόρτωση Προϊόντων</h3>
+            <form id="loadForm">
+                <label for="category">Κατηγορία:</label>
+                <select id="category" name="category">
+                   
+                </select>
+
+                <label for="product">Προϊόν:</label>
+                <select id="product" name="product">
+                 
+                </select>
+
+                <label for="quantity">Ποσότητα:</label>
+                <input type="number" id="quantity" name="quantity" min="1">
+
+                <button type="submit">Φόρτωση</button>
+            </form>
+        </div>
+
+        <div class="vehicle">
+            <h2>Φορτίο Οχήματος</h2>
+            <table id="vehicleTable">
+                <thead>
+                    <tr>
+                        <th>Όνομα Προϊόντος</th>
+                        <th>Ποσότητα</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    
+                </tbody>
+            </table>
+
+            <button id="unloadBtn">Εκφόρτωση</button>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+         
+            $.ajax({
+                url: 'get_rescuer_info.php',
+                method: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    if (data.error) {
+                        alert(data.error);
+                        window.location.href = 'login.html'; 
+                        return;
+                    }
+    
+                    $('#rescuer-username').text(data.username);
+                    $('#rescuer-id').text(data.rescuer_id);
+                    $('#vehicle-username').text(data.vehicle_username);
+                    $('#vehicle-id').text(data.vehicle_id);
+    
+                 
+                    window.vehicle_id = data.vehicle_id;
+    
+                    
+                    loadRescuerTasks(data.vehicle_id);
+                },
+                error: function(error) {
+                    console.error('Σφάλμα κατά την φόρτωση των δεδομένων:', error);
+                }
+            });
+    
+         
+            loadWarehouseProducts();
+            loadCategories();
+            loadVehicleItems();
+    
+      
+            $('#category').change(function() {
+                loadProductsByCategory($(this).val());
+            });
+    
+            $('#loadForm').submit(function(e) {
+                e.preventDefault();
+                loadItemToVehicle();
+            });
+    
+            $('#unloadBtn').click(function() {
+                unloadVehicleItems();
+            });
+        });
+    
+        function loadWarehouseProducts() {
+    $.ajax({
+        url: 'get_products_2.php',
+        method: 'GET',
+        dataType: 'json',
+        success: function(data) {
+            const tableBody = $('#warehouseTable tbody');
+            tableBody.empty();
+            data.forEach(item => {
+                const row = `<tr>
+                                <td>${item.category || 'Αγνωστη κατηγορία'}</td>
+                                <td>${item.name || 'Αγνωστο προϊόν'}</td>
+                                <td>${item.quantity || '0'}</td>
+                             </tr>`;
+                tableBody.append(row);
+            });
+        },
+        error: function(error) {
+            console.error('Σφάλμα κατά την φόρτωση των προϊόντων της αποθήκης:', error);
+        }
+    });
+}
+        function loadCategories() {
+            $.ajax({
+                url: 'get_categories.php',
+                method: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    const categorySelect = $('#category');
+                    categorySelect.empty().append('<option value="">Επιλέξτε Κατηγορία</option>');
+                    data.forEach(category => {
+                        categorySelect.append(`<option value="${category.id}">${category.name}</option>`);
+                    });
+                },
+                error: function(error) {
+                    console.error('Σφάλμα κατά την φόρτωση των κατηγοριών:', error);
+                }
+            });
+        }
+    
+        function loadProductsByCategory(categoryId) {
+            $.ajax({
+                url: 'get_products_2.php',
+                method: 'GET',
+                data: { category_id: categoryId },
+                dataType: 'json',
+                success: function(data) {
+                    const productSelect = $('#product');
+                    productSelect.empty();
+                    data.forEach(product => {
+                        productSelect.append(`<option value="${product.id}" data-quantity="${product.quantity}">${product.name} (Διαθέσιμα: ${product.quantity})</option>`);
+                    });
+                },
+                error: function(error) {
+                    console.error('Σφάλμα κατά την φόρτωση των προϊόντων:', error);
+                }
+            });
+        }
+    
+        function loadItemToVehicle() {
+            const productId = $('#product').val();
+            const quantity = $('#quantity').val();
+    
+            $.ajax({
+                url: 'load_to_vehicle.php',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ productId, quantity }),
+                success: function() {
+                    loadWarehouseProducts();
+                    loadVehicleItems();
+                },
+                error: function(error) {
+                    console.error('Σφάλμα κατά την φόρτωση προϊόντος στο όχημα:', error);
+                }
+            });
+        }
+    
+        function loadVehicleItems() {
+            $.ajax({
+                url: 'load_vehicle_items.php',
+                method: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    const tableBody = $('#vehicleTable tbody');
+                    tableBody.empty();
+                    data.forEach(item => {
+                        const row = `<tr>
+                                        <td>${item.name}</td>
+                                        <td>${item.quantity}</td>
+                                     </tr>`;
+                        tableBody.append(row);
+                    });
+                },
+                error: function(error) {
+                    console.error('Σφάλμα κατά την φόρτωση των προϊόντων του οχήματος:', error);
+                }
+            });
+        }
+    
+       function unloadVehicleItems() {
+    $.ajax({
+        url: 'unload_vehicle.php',
+        method: 'POST',
+        success: function() {
+            loadWarehouseProducts();
+            loadVehicleItems();
+        },
+        error: function(error) {
+            console.error('Σφάλμα κατά την εκφόρτωση προϊόντων του οχήματος:', error);
+        }
+    });
+}
+    </script>
+    
+    
+
+</body>
+</html>

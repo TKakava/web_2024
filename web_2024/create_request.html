@@ -1,0 +1,19 @@
+<form action="create_request.php" method="POST">
+    <label for="item">Επιλέξτε είδος:</label>
+    <input type="text" id="item" name="item" required list="items-list">
+    <datalist id="items-list">
+        <!-- Εισαγωγή ειδών μέσω PHP από τη βάση δεδομένων -->
+        <?php
+        include 'db_connection.php';
+        $result = $conn->query("SELECT name FROM products");
+        while ($row = $result->fetch_assoc()) {
+            echo "<option value='".$row['name']."'>";
+        }
+        ?>
+    </datalist>
+    
+    <label for="quantity">Πλήθος ατόμων:</label>
+    <input type="number" id="quantity" name="quantity" required>
+
+    <button type="submit">Δημιουργία Αιτήματος</button>
+</form>

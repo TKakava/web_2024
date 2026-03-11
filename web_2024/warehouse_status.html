@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Κατάσταση Αποθήκης</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+   
+        .login-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 20px;
+        }
+
+        label {
+            margin-bottom: 10px;
+        }
+
+        #category-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+        }
+
+        #category-checkboxes div {
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        #warehouse-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        #warehouse-table th, #warehouse-table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+
+        #warehouse-table th {
+            background-color: #f2f2f2;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        .clear-filters {
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <h2>Κατάσταση Αποθήκης</h2>
+
+        <form id="filter-form">
+            <label for="category">Επιλέξτε Κατηγορία(-ες):</label>
+            <div id="category-checkboxes">
+               
+            </div>
+            <div>
+                <input type="checkbox" id="clear-filters" class="clear-filters">
+                <label for="clear-filters">Εκκαθάριση Φίλτρων</label>
+            </div>
+            <button type="submit">Φιλτράρισμα</button>
+        </form>
+    </div>
+
+    <table id="warehouse-table">
+        <thead>
+            <tr>
+                <th>Κατηγορία</th>
+                <th>Είδος</th>
+                <th>Αποθήκη</th>
+                <th>Οχήματα</th>
+            </tr>
+        </thead>
+        <tbody id="warehouse-tbody">
+          
+        </tbody>
+    </table>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+    $(document).ready(function() {
+        fetchCategories();
+
+       
+        function fetchCategories() {
+            $.ajax({
+                url: 'get_categories.php',
+                type: 'GET',
+                dataType: 'json',
+                success: function(categories) {
+                    var categoryContainer = $('#category-checkboxes');
+                    categoryContainer.empty();
+                    categories.forEach(function(category) {
+                        var checkbox = $('<div>')
+                            .append(
+                                $('<input>').attr({
+                                    type: 'checkbox',
+                                    name: 'category[]',
+                                    value: category.id
+                                })
+                            )
+                            .append(
+                                $('<label>').text(category.name)
+                            );
+                        categoryContainer.append(checkbox);
+                    });
+                },
+                error: function() {
+                    alert('Σφάλμα κατά την ανάκτηση των κατηγοριών.');
+                }
+            });
+        }
+
+     
+        function loadProducts(categoryIds) {
+            $.ajax({
+                url: 'get_inventory.php',
+                type: 'GET',
+                dataType: 'json',
+                data: { categories: categoryIds },
+                success: function(data) {
+                    var $tbody = $('#warehouse-tbody');
+                    $tbody.empty();
+                    if (data.length === 0) {
+                        $tbody.append('<tr><td colspan="4">Δεν βρέθηκαν προϊόντα.</td></tr>');
+                    }
+                    $.each(data, function(index, item) {
+                        $tbody.append(
+                            '<tr>' +
+                                '<td>' + item.category_name + '</td>' +
+                                '<td>' + item.product_name + '</td>' +
+                                '<td>' + item.stock_quantity + '</td>' +
+                                '<td>' + item.vehicle_quantity + '</td>' +
+                            '</tr>'
+                        );
+                    });
+                },
+                error: function(jqXHR, textStatus, errorThrown) {
+                    console.error('Error fetching inventory:', textStatus, errorThrown);
+                }
+            });
+        }
+
+     
+        loadProducts([]);
+
+        $('#filter-form').on('submit', function(event) {
+            event.preventDefault();
+
+       
+            if ($('#clear-filters').is(':checked')) {
+                $('input[name="category[]"]').prop('checked', false);
+                loadProducts([]);
+                return;
+            }
+
+            var selectedCategories = [];
+            $('input[name="category[]"]:checked').each(function() {
+                selectedCategories.push($(this).val());
+            });
+            loadProducts(selectedCategories);
+        });
+    });
+    </script>
+</body>
+</html>

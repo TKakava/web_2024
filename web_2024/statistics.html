@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Στατιστικά Εξυπηρέτησης</title>
+    <link rel="stylesheet" href="styles.css">
+    <style type="text/css">
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            flex-direction: column;
+        }
+
+        .container {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 600px;
+            text-align: center;
+        }
+
+        form {
+            margin-bottom: 20px;
+        }
+
+        input,
+        select {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #4cae4c;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Στατιστικά Εξυπηρέτησης</h2>
+
+       
+        <form id="dateFilterForm">
+            Από: <input type="date" id="startDate" name="start_date">
+            Έως: <input type="date" id="endDate" name="end_date">
+            <button type="submit">Ενημέρωση</button>
+        </form>
+
+
+        <canvas id="statsChart" width="600" height="400"></canvas>
+    </div>
+
+ 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+
+
+    <script>
+        const ctx = document.getElementById('statsChart').getContext('2d');
+        let chart;  
+
+
+        document.getElementById('dateFilterForm').addEventListener('submit', function (event) {
+            event.preventDefault();  
+
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+
+            
+            fetch(`get_statistics_data.php?start_date=${startDate}&end_date=${endDate}`)
+                .then(response => response.json())
+                .then(data => {
+                 
+                    if (chart) {
+                        chart.destroy();
+                    }
+
+                    
+                    chart = new Chart(ctx, {
+                        type: 'bar',  
+                        data: {
+                            labels: data.dates,  
+                            datasets: [
+                                {
+                                    label: 'Νέα Αιτήματα',
+                                    data: data.newRequests,  
+                                    backgroundColor: 'rgba(0, 0, 255, 0.5)',  
+                                    borderColor: 'blue',
+                                    borderWidth: 1
+                                },
+                                {
+                                    label: 'Διεκπεραιωμένα Αιτήματα',
+                                    data: data.completedRequests,  
+                                    backgroundColor: 'rgba(0, 255, 0, 0.5)',  
+                                    borderColor: 'green',
+                                    borderWidth: 1
+                                },
+                                {
+                                    label: 'Νέες Προσφορές',
+                                    data: data.newOffers,  
+                                    backgroundColor: 'rgba(255, 165, 0, 0.5)',  
+                                    borderColor: 'orange',
+                                    borderWidth: 1
+                                },
+                                {
+                                    label: 'Διεκπεραιωμένες Προσφορές',
+                                    data: data.completedOffers,  
+                                    backgroundColor: 'rgba(128, 0, 128, 0.5)',  
+                                    borderColor: 'purple',
+                                    borderWidth: 1
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                tooltip: {
+                                    callbacks: {
+                                        label: function(context) {
+                                            let label = context.dataset.label || '';
+                                            if (label) {
+                                                label += ': ';
+                                            }
+                                            if (context.parsed.y !== null) {
+                                                label += context.parsed.y;
+                                            }
+                                            return label;
+                                        }
+                                    }
+                                },
+                                datalabels: {
+                                    color: 'black',
+                                    display: true,
+                                    anchor: 'end',
+                                    align: 'top',
+                                    formatter: function(value) {
+                                        return value;
+                                    }
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    ticks: {
+                                        stepSize: 1 
+                                    }
+                                }
+                            }
+                        },
+                        plugins: [ChartDataLabels]  
+                    });
+                })
+                .catch(error => console.error('Error fetching data:', error));
+        });
+    </script>
+</body>
+</html>

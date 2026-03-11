@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Δημιουργία Λογαριασμού Διασώστη</title>
+    <link rel="stylesheet" href="styles.css">
+    <style type="text/css">
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .login-container {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            width: 300px;
+            text-align: center;
+        }
+
+        input {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #4cae4c;
+        }
+
+        .status {
+            margin-top: 10px;
+            color: red;
+        }
+    </style>
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+</head>
+<body>
+    <div class="login-container">
+        <h2>Δημιουργία Λογαριασμού Διασώστη</h2>
+        
+        <form id="rescuer-form">
+            <label for="fullname">Ονοματεπώνυμο:</label>
+            <input type="text" id="fullname" name="fullname" required>
+
+            <label for="username">Username:</label>
+            <input type="text" id="username" name="username" required>
+
+            <label for="password">Password:</label>
+            <input type="password" id="password" name="password" required>
+
+            <label for="vehicle_username">Όχημα (προαιρετικά):</label>
+            <input type="text" id="vehicle_username" name="vehicle_username" placeholder="Εισάγετε το όχημα">
+
+            <button type="submit">Δημιουργία Λογαριασμού</button>
+        </form>
+        <div class="status" id="status"></div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            $('#rescuer-form').on('submit', function(e) {
+                e.preventDefault(); 
+
+                $.ajax({
+                    url: "create_rescuer.php", 
+                    type: "POST",
+                    data: $(this).serialize(), 
+                    success: function(response) {
+                        $('#status').html(response); 
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>

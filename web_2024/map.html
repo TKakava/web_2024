@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Προβολή Χάρτη</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+    <style>
+        #map { height: 700px; width: 100%; }
+        .nav-bar {
+            background-color: #333;
+            overflow: hidden;
+            color: #fff;
+            padding: 10px 0;
+            position: fixed;
+            left:0px;
+            top: 0;
+            width: 100%;
+            z-index: 1000;
+        }
+        .nav-bar a {
+            float: left;
+            display: block;
+            color: #fff;
+            text-align: center;
+            padding: 14px 20px;
+            text-decoration: none;
+            font-size: 20px;
+        }
+        .nav-bar a:hover {
+            background-color: #03b300;
+        }
+        .nav-bar a.active {
+            background-color: #00b306;
+        }
+        .content {
+            padding-top: 60px; 
+        }
+        .button-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .btn {
+            padding: 14px 20px;
+            font-size: 16px;
+            color: #fff;
+            background-color: #04ff00;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-decoration: none;
+            margin: 5px;
+        }
+        .btn:hover {
+            background-color: #00b31b;
+        }
+        .filters-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+        .filter-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            font-size: 16px;
+            color: #fff;
+            background-color: #525050;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background-color 0.4s, color 0.4s;
+        }
+        .filter-btn.active {
+            background-color: #28a745;
+            color: #fff;
+        }
+        .filter-btn:hover {
+            background-color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <a href="inventory.html">Διαχείριση Αποθήκης Βάσης</a>
+        <a href="warehouse_status.html">Κατάσταση Αποθήκης Βάσης</a>
+        <a href="statistics.html">Στατιστικά</a>
+        <a href="create_announcement.html">Δημιουργία Ανακοίνωσης</a>
+        <a href="create_rescuer.html">Δημιουργία Διασώστη</a>
+    </div>
+
+    <div class="content">
+        <div id="map"></div>
+
+       
+        <div class="filters-container">
+            <button class="filter-btn" id="filter-requests-taken">Αιτήματα αναληφθέντα</button>
+            <button class="filter-btn" id="filter-requests-pending">Αιτήματα εκκρεμή</button>
+            <button class="filter-btn" id="filter-offers">Προσφορές</button>
+            <button class="filter-btn" id="filter-vehicles-active">Οχήματα με Tasks</button>
+            <button class="filter-btn" id="filter-vehicles-inactive">Οχήματα χωρίς Tasks</button>
+        </div>
+    </div>
+
+ 
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+    const map = L.map('map').setView([38.2466, 21.7346], 12);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    const baseMarker = L.marker([38.2466, 21.7355], {
+        icon: L.icon({
+            iconUrl: 'home.png',
+            iconSize: [40, 40], 
+            iconAnchor: [16, 32],
+            popupAnchor: [0, -32]
+        })
+    }).bindPopup(`
+       ΒΑΣΗ
+    `).addTo(map);
+
+    const vehicleMarkers = [];
+    const requestMarkers = [];
+    const offerMarkers = [];
+
+    $.ajax({
+    url: 'get_map_data.php',
+    method: 'GET',
+    dataType: 'json',
+    success: function (data) {
+        console.log('Loaded data:', data); 
+
+        data.vehicles.forEach(vehicle => {
+            const lat = parseFloat(vehicle.latitude);
+            const lng = parseFloat(vehicle.longitude);
+
+            if (!isNaN(lat) && !isNaN(lng)) {
+                
+                let loadDetails = '<p>Φορτίο:</p><ul>';
+                if (vehicle.items && vehicle.items.length > 0) {
+                    vehicle.items.forEach(item => {
+                        loadDetails += `<li>${item.item_name}: ${item.quantity}</li>`;
+                    });
+                } else {
+                    loadDetails += '<li>Το όχημα δεν έχει φορτίο</li>';
+                }
+                loadDetails += '</ul>';
+
+                const marker = L.marker([lat, lng], {
+                    icon: L.icon({
+                        iconUrl: vehicle.status === 'available' ? 'green_marker.png' : 'red_marker.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34]
+                    })
+                }).bindPopup(`
+                    <h4>Όχημα: ${vehicle.username}</h4>
+                    <p>Φορτίο Μέγιστο: ${vehicle.load_capacity}</p>
+                    <p>Κατάσταση: ${vehicle.status}</p>
+                    <p>Ενεργές Εργασίες: ${vehicle.active_tasks || '0'}</p>
+                    ${loadDetails}
+                `).addTo(map);
+                vehicleMarkers.push({ marker, activeTasks: vehicle.active_tasks });
+            } else {
+                console.warn('Invalid vehicle coordinates:', vehicle);
+            }
+        });
+
+      
+            data.requests.forEach(request => {
+                const lat = parseFloat(request.latitude);
+                const lng = parseFloat(request.longitude);
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    const marker = L.marker([lat, lng], {
+                        icon: L.icon({
+                            iconUrl: 'yellow_marker.png',
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41],
+                            popupAnchor: [1, -34]
+                        })
+                    }).bindPopup(`
+                        <h4>Αίτημα</h4>
+                        <p>Πολίτης: ${request.citizen_name}</p>
+                        <p>Τηλέφωνο: ${request.citizen_phone}</p>
+                        <p>Είδος: ${request.item_name} - Ποσότητα: ${request.quantity}</p>
+                        <p>Ημερομηνία Καταχώρησης: ${new Date(request.created_at).toLocaleString() || 'N/A'}</p>
+                        <p>Όνομα Οχήματος: ${request.vehicle_username}</p>
+                        <p>Ημερομηνία Ανάθεσης: ${request.assigned_at ? new Date(request.assigned_at).toLocaleString() : 'N/A'}</p>
+                    `).addTo(map);
+                    requestMarkers.push({ marker, status: request.status });
+                } else {
+                    console.warn('Invalid request coordinates:', request);
+                }
+            });
+
+          
+            data.offers.forEach(offer => {
+                const lat = parseFloat(offer.latitude);
+                const lng = parseFloat(offer.longitude);
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    const marker = L.marker([lat, lng], {
+                        icon: L.icon({
+                            iconUrl: 'blue_marker.png', 
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41],
+                            popupAnchor: [1, -34]
+                        })
+                    }).bindPopup(`
+                        <h4>Προσφορά</h4>
+                        <p>Πολίτης: ${offer.citizen_name}</p>
+                        <p>Τηλέφωνο: ${offer.citizen_phone}</p>
+                        <p>Είδος: ${offer.item_name} - Ποσότητα: ${offer.quantity}</p>
+                        <p>Ημερομηνία Καταχώρησης: ${new Date(offer.created_at).toLocaleString() || 'N/A'}</p>
+                        <p>Όνομα Οχήματος: ${offer.vehicle_username}</p>
+                        <p>Ημερομηνία Ανάθεσης: ${offer.assigned_at ? new Date(offer.assigned_at).toLocaleString() : 'N/A'}</p>
+                    `).addTo(map);
+                    offerMarkers.push(marker);
+                } else {
+                    console.warn('Invalid offer coordinates:', offer);
+                }
+            });
+
+          
+            document.querySelectorAll('.filter-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const filterId = this.id;
+
+                    this.classList.toggle('active');
+
+                    if (filterId === 'filter-requests-taken') {
+                        requestMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.status === 'assigned' ? 1 : 0));
+                    } else if (filterId === 'filter-requests-pending') {
+                        requestMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.status === 'pending' ? 1 : 0));
+                    } else if (filterId === 'filter-offers') {
+                        offerMarkers.forEach(marker => marker.setOpacity(this.classList.contains('active') ? 1 : 0));
+                    } else if (filterId === 'filter-vehicles-active') {
+                        vehicleMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.activeTasks >= 1 ? 1 : 0));
+                    } else if (filterId === 'filter-vehicles-inactive') {
+                        vehicleMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.activeTasks === 0 ? 1 : 0));
+                    }
+                });
+            });
+        },
+        error: function (error) {
+            console.error('Σφάλμα κατά την ανάκτηση των δεδομένων:', error);
+        }
+    });
+});
+
+    </script>
+</body>
+</html>

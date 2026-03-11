@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Διαχείριση Αιτημάτων και Προσφορών</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            display: flex;
+            justify-content: space-between;
+            max-width: 1800px;
+            margin: 0 auto;
+            gap: 20px;
+        }
+
+        .left-column, .right-column {
+            width: 100%; /* Εναλλακτική μέθοδος για ευέλικτη διάταξη */
+        }
+
+        h2 {
+            text-align: center;
+        }
+
+        .form-container, .requests-container, .announcements-container, .offers-container {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            max-height: 370px;
+            overflow-y: auto; 
+        }
+
+        input, select {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button {
+            padding: 10px 20px;
+            background-color: #5cb85c;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #4cae4c;
+        }
+
+        .item {
+            background: #f8f8f8;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+    </style>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Αριστερή Στήλη -->
+        <div class="left-column">
+            <!-- Ανακοινώσεις -->
+            <div class="announcements-container">
+                <h2>Ανακοινώσεις</h2>
+                <ul id="announcements-list"></ul>
+            </div>
+
+            <!-- Φόρμα Δημιουργίας Αιτήματος -->
+            <div class="form-container">
+                <h2>Δημιουργία Νέου Αιτήματος</h2>
+                <form id="request-form">
+                    <label for="category">Επιλέξτε Κατηγορία:</label>
+                    <select id="category" name="category">
+                        <option value="">Όλες οι κατηγορίες</option>
+                    </select>
+
+                    <label for="item">Επιλέξτε Είδος:</label>
+                    <input type="text" id="item_name" name="item_name" required list="items-list" placeholder="Αναζήτηση...">
+                    <datalist id="items-list"></datalist>
+
+                    <label for="people_count">Πλήθος ατόμων:</label>
+                    <input type="number" id="quantity" name="quantity" required>
+
+                    <button type="submit">Δημιουργία Αιτήματος</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Δεξιά Στήλη -->
+        <div class="right-column">
+            <!-- Λίστα Αιτημάτων -->
+            <div class="requests-container">
+                <h2>Τα Αιτήματά μου</h2>
+                <ul id="requests-list"></ul>
+            </div>
+
+            <!-- Λίστα Προσφορών -->
+            <div class="offers-container">
+                <h2>Οι Προσφορές μου</h2>
+                <ul id="offers-list"></ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        $(document).ready(function() {
+            // Δημιουργία νέου αιτήματος
+            $('#request-form').submit(function(event) {
+                event.preventDefault(); // Αποφυγή της προεπιλεγμένης συμπεριφοράς της φόρμας
+
+                $.ajax({
+                    url: 'create_request.php',
+                    type: 'POST',
+                    data: $(this).serialize(),
+                    dataType: 'json',
+                    success: function(response) {
+                        if (response.success) {
+                            alert('Το αίτημα δημιουργήθηκε επιτυχώς!');
+                            fetchRequests(); // Επαναφόρτωση αιτημάτων
+                        } else {
+                            alert('Σφάλμα κατά τη δημιουργία του αιτήματος.');
+                        }
+                    },
+                    error: function() {
+                        alert('Σφάλμα κατά την αποστολή του αιτήματος.');
+                    }
+                });
+            });
+
+            // Φόρτωση ειδών με βάση την κατηγορία
+            $('#category').change(function() {
+                fetchItems($(this).val());
+            });
+
+            // Δημιουργία προσφοράς
+            window.createOffer = function(announcementId) {
+                var itemName = prompt('Εισάγετε το είδος που θέλετε να προσφέρετε:');
+                var quantity = prompt('Εισάγετε την ποσότητα:');
+                if (itemName && quantity) {
+                    $.ajax({
+                        url: 'create_offer.php',
+                        type: 'POST',
+                        data: {
+                            announcement_id: announcementId,
+                            item_name: itemName,
+                            quantity: quantity
+                        },
+                        dataType: 'json',
+                        success: function(response) {
+                            if (response.success) {
+                                alert('Η προσφορά καταχωρήθηκε επιτυχώς!');
+                                fetchOffers(); // Επαναφόρτωση προσφορών
+                            } else {
+                                alert('Σφάλμα κατά την καταχώρηση της προσφοράς.');
+                            }
+                        },
+                        error: function() {
+                            alert('Σφάλμα κατά την αποστολή της προσφοράς.');
+                        }
+                    });
+                }
+            };
+
+            // Φόρτωση αιτημάτων
+            function fetchRequests() {
+                $.ajax({
+                    url: 'fetch_requests.php',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(requests) {
+                        var requestsList = $('#requests-list');
+                        requestsList.empty();
+                        requests.forEach(function(request) {
+                            var requestItem = $('<li class="item">').html(`
+                                <p>Είδος: ${request.item_name}</p>
+                                <p>Πλήθος ατόμων: ${request.quantity}</p>
+                                <p>Κατάσταση: ${request.status}</p>
+                            `);
+                            requestsList.append(requestItem);
+                        });
+                    },
+                    error: function() {
+                        alert('Σφάλμα κατά την ανάκτηση των αιτημάτων.');
+                    }
+                });
+            }
+
+            // Φόρτωση προσφορών
+
+// Φόρτωση προσφορών
+function fetchOffers() {
+    $.ajax({
+        url: 'get_offers.php',
+        type: 'GET',
+        dataType: 'json',
+        success: function(offers) {
+            var offersList = $('#offers-list');
+            offersList.empty();
+            offers.forEach(function(offer) {
+                var offerItem = $('<li class="item">').html(`
+                    <p>Είδος: ${offer.item_name}</p>
+                    <p>Ποσότητα: ${offer.quantity}</p>
+                    <p>Κατάσταση: ${offer.status}</p>
+                    ${offer.status === 'pending' ? `<button onclick="cancelOffer(${offer.id})">Ακύρωση</button>` : ''}
+                `);
+                offersList.append(offerItem);
+            });
+        },
+        error: function() {
+            alert('Σφάλμα κατά την ανάκτηση των προσφορών.');
+        }
+    });
+}
+
+// Ακύρωση προσφοράς
+window.cancelOffer = function(offerId) {
+    if (confirm('Είστε σίγουροι ότι θέλετε να ακυρώσετε την προσφορά;')) {
+        $.ajax({
+            url: 'cancel_offer.php',
+            type: 'POST',
+            data: {
+                offer_id: offerId
+            },
+            dataType: 'json',
+            success: function(response) {
+                if (response.success) {
+                    alert('Η προσφορά ακυρώθηκε επιτυχώς!');
+                    fetchOffers(); // Επαναφόρτωση προσφορών
+                } else {
+                    alert('Σφάλμα κατά την ακύρωση της προσφοράς.');
+                }
+            },
+            error: function() {
+                alert('Σφάλμα κατά την αποστολή της αίτησης ακύρωσης.');
+            }
+        });
+    }
+}
+
+
+            // Φόρτωση κατηγοριών κατά την φόρτωση της σελίδας
+            fetchCategories();
+
+            function fetchCategories() {
+                $.ajax({
+                    url: 'get_categories.php',
+                    type: 'GET',
+                    dataType: 'json',
+                    success: function(categories) {
+                        var categorySelect = $('#category');
+                        categorySelect.empty();
+                        categorySelect.append('<option value="">Όλες οι κατηγορίες</option>');
+                        categories.forEach(function(category) {
+                            var option = $('<option>').val(category.id).text(category.name);
+                            categorySelect.append(option);
+                        });
+                    },
+                    error: function() {
+                        alert('Σφάλμα κατά την ανάκτηση των κατηγοριών.');
+                    }
+                });
+            }
+
+            // Φόρτωση ειδών
+            function fetchItems(categoryId) {
+                $.ajax({
+                    url: 'fetch_items.php',
+                    type: 'GET',
+                    data: {
+                        category: categoryId
+                    },
+                    dataType: 'json',
+                    success: function(items) {
+                        var itemsList = $('#items-list');
+                        itemsList.empty();
+                        items.forEach(function(item) {
+                            var option = $('<option>').val(item.name).text(item.name);
+                            itemsList.append(option);
+                        });
+                    },
+                    error: function() {
+                        alert('Σφάλμα κατά την ανάκτηση των ειδών.');
+                    }
+                });
+            }
+
+            // Φόρτωση αρχικών δεδομένων
+            fetchRequests();
+            fetchOffers();
+            fetchAnnouncements();
+        });
+
+        // Φόρτωση ανακοινώσεων
+        function fetchAnnouncements() {
+            $.ajax({
+                url: 'fetch_announcements.php',
+                type: 'GET',
+                dataType: 'json',
+                success: function(announcements) {
+                    var announcementsList = $('#announcements-list');
+                    announcementsList.empty();
+                    announcements.forEach(function(announcement) {
+                        var announcementItem = $('<li class="item">').html(`
+                            <h3>${announcement.title}</h3>
+                            <p>${announcement.description}</p>
+                            <button onclick="createOffer(${announcement.id})">Εκδήλωση Προσφοράς</button>
+                        `);
+                        announcementsList.append(announcementItem);
+                    });
+                },
+                error: function() {
+                    alert('Σφάλμα κατά την ανάκτηση των ανακοινώσεων.');
+                }
+            });
+        }
+    </script>
+</body>
+</html>

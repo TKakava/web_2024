@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Προβολή Χάρτη</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+    <style>
+        #map {
+            height: 700px;
+            width: calc(100% - 300px);
+            float: left;
+            position: fixed;
+            top: 70px;
+            left: 0px;
+        }
+        
+        .task-sidebar {
+            width: 300px;
+            height: 700px;
+            float: right;
+            overflow-y: auto;
+            background-color: #f7f7f7;
+            border-left: 1px solid #ccc;
+            padding: 10px;
+            box-sizing: border-box;
+            position: fixed;
+            right: 0px;
+            top: 60px;
+        }
+        .task-item {
+            border: 1px solid #ddd;
+            padding: 8px;
+            margin-bottom: 10px;
+            background-color: #fff;
+        }
+        .task-item h4 {
+            margin: 0 0 5px 0;
+        }
+        .nav-bar {
+            background-color: #333;
+            color: #fff;
+            padding: 10px;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            left: 0;
+            z-index: 1000;
+        }
+        .nav-bar .left, .nav-bar .right {
+            display: inline-block;
+        }
+        .nav-bar .left {
+            float: left;
+        }
+        .nav-bar .right {
+            float: right;
+            display: flex;
+            justify-content: space-between;
+            width: 25%; 
+        }
+        .nav-bar .right div {
+            width: 50%; 
+        }
+        .nav-bar button, .nav-bar a {
+            background-color: #4CAF50; 
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+        }
+        .nav-bar button:hover, .nav-bar a:hover {
+            background-color: #45a049;
+        }
+        .filters-container {
+            margin-top: 20px;
+            text-align: center;
+            position: fixed;
+            top: 750px;
+            left: 550px;
+        }
+        .filter-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            font-size: 16px;
+            color: #fff;
+            background-color: #525050;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 5px;
+            transition: background-color 0.4s, color 0.4s;
+        }
+        .filter-btn.active {
+            background-color: #28a745;
+            color: #fff;
+        }
+        .filter-btn:hover {
+            background-color: #aaa;
+        }
+        
+        .load-unload-button {
+    display: inline-block;
+    padding: 10px 20px;
+    background-color: #5f6061; 
+    color: white;
+    text-decoration: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+.load-unload-button.disabled {
+    background-color: #ccc; 
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.load-unload-button:hover:not(.disabled) {
+    background-color: #0056b3;
+}
+
+
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <div class="left">
+            <a href="load_unload.html" class="load-unload-button disabled" id="loadUnloadButton">Φόρτωση/Εκφόρτωση</a>
+
+   
+
+
+        </div>
+        <div class="right">
+            <div>
+                <strong>Username:</strong> <span id="rescuer-username">Φόρτωση...</span><br>
+                <strong>ID:</strong> <span id="rescuer-id">Φόρτωση...</span>
+            </div>
+            <div>
+                <strong>Vehicle Username:</strong> <span id="vehicle-username">Φόρτωση...</span><br>
+                <strong>Vehicle ID:</strong> <span id="vehicle-id">Φόρτωση...</span>
+                <strong>lat:</strong> <span id="lat">Φόρτωση...</span><br>
+                <strong>long:</strong> <span id="long">Φόρτωση...</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+    <div class="filters-container">
+        <button class="filter-btn" id="filter-requests-taken">Αιτήματα αναληφθέντα</button>
+        <button class="filter-btn" id="filter-requests-pending">Αιτήματα εκκρεμή</button>
+        <button class="filter-btn" id="filter-offers">Προσφορές</button>
+        <!--<button class="filter-btn" id="filter-vehicles-active">Οχήματα με Tasks</button>
+        <button class="filter-btn" id="filter-vehicles-inactive">Οχήματα χωρίς Tasks</button>-->
+    </div>
+
+
+
+    <div class="task-sidebar" id="task-list">
+        <h3>Ενεργές Εργασίες</h3>
+        <p>Φόρτωση εργασιών...</p>
+    </div>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+   <script>
+    
+    document.addEventListener('DOMContentLoaded', function () {
+
+$.ajax({
+    url: 'get_rescuer_info.php',
+    method: 'GET',
+    dataType: 'json',
+    success: function (data) {
+        if (data.error) {
+            alert(data.error);
+            window.location.href = 'login.html';
+            return;
+        }
+
+        
+        document.getElementById('rescuer-username').textContent = data.username;
+        document.getElementById('rescuer-id').textContent = data.rescuer_id;
+        document.getElementById('vehicle-username').textContent = data.vehicle_username;
+        document.getElementById('vehicle-id').textContent = data.vehicle_id;
+        document.getElementById('lat').textContent = data.latitude;
+        document.getElementById('long').textContent = data.longitude;
+
+   
+        window.vehicle_id = data.vehicle_id;
+        window.vehicleLatLng = [data.latitude, data.longitude];
+
+        loadRescuerTasks(data.vehicle_id);
+
+        
+        const newLatLng = [data.latitude, data.longitude];
+        marker.setLatLng(newLatLng);
+        map.setView(newLatLng);
+
+       
+        checkDistanceFromBase(data.latitude, data.longitude);
+    },
+    error: function (error) {
+        console.error('Σφάλμα κατά την φόρτωση των δεδομένων:', error);
+    }
+});
+
+
+const map = L.map('map').setView([38.2466, 21.7346], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+
+let marker = L.marker([38.2466, 21.7346], { draggable: true }).addTo(map);
+marker.bindPopup('Το οχημά μου').openPopup();
+
+
+marker.on('dragend', function (e) {
+    const latLng = marker.getLatLng();
+    document.getElementById('lat').value = latLng.lat;
+    document.getElementById('long').value = latLng.lng;
+
+   
+    console.log('New Position:', latLng.lat, latLng.lng);
+    checkDistanceFromBase(latLng.lat, latLng.lng);
+});
+
+
+function checkDistanceFromBase(vehicleLat, vehicleLng) {
+    const baseLatLng = L.latLng(38.2466, 21.7355); 
+    const vehicleLatLng = L.latLng(vehicleLat, vehicleLng);
+
+    const distance = vehicleLatLng.distanceTo(baseLatLng); 
+    console.log('Distance:', distance);
+
+    const loadUnloadButton = document.querySelector('.load-unload-button');  
+
+    if (loadUnloadButton) {
+        if (distance <= 100) {
+            loadUnloadButton.classList.remove('disabled');  
+            loadUnloadButton.disabled = false;
+        } else {
+            loadUnloadButton.classList.add('disabled');  
+            loadUnloadButton.disabled = true;
+        }
+    }
+}
+
+
+const baseLocation = [38.2466, 21.7355];
+const baseMarker = L.marker(baseLocation, {
+    icon: L.icon({
+        iconUrl: 'home.png',
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -32]
+    })
+}).addTo(map).bindPopup('Base');
+
+
+function drawLine(vehicleLatLng, taskLatLng) {
+    L.polyline([vehicleLatLng, taskLatLng], { color: 'blue' }).addTo(map);
+}
+const vehicleMarkers = [];
+    const requestMarkers = [];
+    const offerMarkers = [];
+
+$.ajax({
+    url: 'get_map_data.php',
+    method: 'GET',
+    dataType: 'json',
+    success: function (data) {
+  
+        data.requests.forEach(request => {
+            const lat = parseFloat(request.latitude);
+            const lng = parseFloat(request.longitude);
+            
+
+
+            if (!isNaN(lat) && !isNaN(lng)) {
+                const requestMarker = L.marker([lat, lng], {
+                    icon: L.icon({
+                        iconUrl: request.status === 'assigned' ? 'red_marker.png' : 'yellow_marker.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34]
+                    })
+                }).addTo(map)
+                  .bindPopup(
+                      `<h4>Αίτημα</h4>
+                      <p>Πολίτης: ${request.citizen_name}</p>
+                      <p>Τηλέφωνο: ${request.citizen_phone}</p>
+                      <p>Είδος: ${request.item_name} - Ποσότητα: ${request.quantity}</p>
+                      <p>Ημερομηνία Καταχώρησης: ${new Date(request.created_at).toLocaleString() || 'N/A'}</p>
+                      <p>Όνομα Οχήματος: ${request.vehicle_username || 'N/A'}</p>
+                      <p>Ημερομηνία Ανάθεσης: ${request.assigned_at ? new Date(request.assigned_at).toLocaleString() : 'N/A'}</p>
+                      ${request.status !== 'assigned' ? 
+                          `<button onclick="takeOnTask(${request.id}, 'request')">Ανάληψη Αιτήματος</button>` : 
+                          '<button disabled>Ανατέθηκε</button>'}`
+                  );
+                  requestMarkers.push({ marker: requestMarker, status: request.status });
+                
+                if (request.status === 'assigned' && request.vehicle_id === window.vehicle_id) {
+                    const vehicleLatLng = L.latLng(window.vehicleLatLng[0], window.vehicleLatLng[1]);
+                    const taskLatLng = L.latLng(request.latitude, request.longitude);
+                    drawLine(vehicleLatLng, taskLatLng);
+                }
+            }
+        });
+
+        
+        data.offers.forEach(offer => {
+            const lat = parseFloat(offer.latitude);
+            const lng = parseFloat(offer.longitude);
+
+            if (!isNaN(lat) && !isNaN(lng)) {
+                const offerMarker = L.marker([lat, lng], {
+                    icon: L.icon({
+                        iconUrl: offer.status === 'assigned' ? 'red_marker.png' : 'blue_marker.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34]
+                    })
+                }).addTo(map)
+                  .bindPopup(
+                      `<h4>Προσφορά</h4>
+                      <p>Πολίτης: ${offer.citizen_name}</p>
+                      <p>Τηλέφωνο: ${offer.citizen_phone}</p>
+                      <p>Είδος: ${offer.item_name} - Ποσότητα: ${offer.quantity}</p>
+                      <p>Ημερομηνία Καταχώρησης: ${new Date(offer.created_at).toLocaleString() || 'N/A'}</p>
+                      <p>Όνομα Οχήματος: ${offer.vehicle_username || 'N/A'}</p>
+                      <p>ID Οχήματος: ${offer.vehicle_id || 'N/A'}</p>
+                      <p>Ημερομηνία Ανάθεσης: ${offer.assigned_at ? new Date(offer.assigned_at).toLocaleString() : 'N/A'}</p>
+                      ${offer.status !== 'assigned' ? 
+                          `<button onclick="takeOnTask(${offer.id}, 'offer')">Ανάληψη Προσφοράς</button>` : 
+                          '<button disabled>Ανατέθηκε</button>'}`
+                  );
+                  offerMarkers.push({ marker: offerMarker});
+           
+                if (offer.status === 'assigned' && offer.vehicle_id === window.vehicle_id) {
+                    const vehicleLatLng = L.latLng(window.vehicleLatLng[0], window.vehicleLatLng[1]);
+                    const taskLatLng = L.latLng(offer.latitude, offer.longitude);
+                    drawLine(vehicleLatLng, taskLatLng);
+                }
+            }
+        });
+    },
+    error: function (error) {
+        console.error('Σφάλμα κατά την φόρτωση των δεδομένων:', error);
+    }
+});
+document.querySelectorAll('.filter-btn').forEach(button => {
+                button.addEventListener('click', function() {
+                    const filterId = this.id;
+
+                    
+                    this.classList.toggle('active');
+
+                    if (filterId === 'filter-requests-taken') {
+                        requestMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.status === 'assigned' ? 1 : 0));
+                    } else if (filterId === 'filter-requests-pending') {
+                        requestMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.status === 'pending' ? 1 : 0));
+                    } else if (filterId === 'filter-offers') {
+                        offerMarkers.forEach(marker => marker.setOpacity(this.classList.contains('active') ? 1 : 0));
+                    } else if (filterId === 'filter-vehicles-active') {
+                        vehicleMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.activeTasks >= 1 ? 1 : 0));
+                    } else if (filterId === 'filter-vehicles-inactive') {
+                        vehicleMarkers.forEach(item => item.marker.setOpacity(this.classList.contains('active') && item.activeTasks === 0 ? 1 : 0));
+                    }
+                });
+            });
+
+
+  
+   
+    window.takeOnTask = function (id, type) {
+        if (confirm(`Θέλεις να αναλάβεις το ${type === 'request' ? 'αίτημα' : 'προσφορά'} με ID ${id}?`)) {
+            $.ajax({
+                url: 'take_on_task.php',
+                method: 'POST',
+                data: { id: id, type: type, vehicle_id: window.vehicle_id },
+                success: function (response) {
+                    if (response.error) {
+                        alert(response.error);
+                        if (response.error === 'Δεν είστε συνδεδεμένοι.') {
+                            window.location.href = 'login.html'; 
+                        }
+                    } else {
+                        alert(response.message);
+                        
+                        window.location.reload();
+                    }
+                },
+                error: function (error) {
+                    console.error('Σφάλμα κατά την ανάληψη της εργασίας:', error);
+                }
+            });
+        }
+    };
+
+    function loadRescuerTasks(vehicle_id) {
+    $.ajax({
+        url: 'get_rescuer_tasks.php',
+        method: 'GET',
+        data: { vehicle_id: vehicle_id },
+        dataType: 'json',
+        success: function (tasks) {
+            const taskList = document.getElementById('task-list');
+            taskList.innerHTML = '<h3>Ενεργές Εργασίες</h3>';
+
+            if (tasks.length === 0) {
+                taskList.innerHTML += '<p>Δεν υπάρχουν ενεργές εργασίες.</p>';
+                return;
+            }
+
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = 'task-item';
+
+                if (task.status === 'completed') {
+                    taskElement.innerHTML = `
+                        <h4>${task.type === 'request' ? 'Αίτημα' : 'Προσφορά'}</h4>
+                        <p>Πολίτης: ${task.citizen_name}</p>
+                        <p>Τηλέφωνο: ${task.citizen_phone}</p>
+                        <p>Είδος: ${task.item_name} - Ποσότητα: ${task.quantity}</p>
+                        <p>Ημερομηνία Καταχώρησης: ${new Date(task.created_at).toLocaleString()}</p>
+                        <p>Ημερομηνία Ανάθεσης: ${task.assigned_at ? new Date(task.assigned_at).toLocaleString() : 'N/A'}</p>
+                        <p>Κατάσταση: Ολοκληρώθηκε</p>
+                    `;
+                } else if (task.status === 'canceled') {
+                    taskElement.innerHTML = `
+                        <h4>${task.type === 'request' ? 'Αίτημα' : 'Προσφορά'}</h4>
+                        <p>Πολίτης: ${task.citizen_name}</p>
+                        <p>Τηλέφωνο: ${task.citizen_phone}</p>
+                        <p>Είδος: ${task.item_name} - Ποσότητα: ${task.quantity}</p>
+                        <p>Ημερομηνία Καταχώρησης: ${new Date(task.created_at).toLocaleString()}</p>
+                        <p>Ημερομηνία Ανάθεσης: ${task.assigned_at ? new Date(task.assigned_at).toLocaleString() : 'N/A'}</p>
+                        <p>Κατάσταση: Ακυρώθηκε</p>
+                    `;
+                } else {
+                    taskElement.innerHTML = `
+                        <h4>${task.type === 'request' ? 'Αίτημα' : 'Προσφορά'}</h4>
+                        <p>Πολίτης: ${task.citizen_name}</p>
+                        <p>Τηλέφωνο: ${task.citizen_phone}</p>
+                        <p>Είδος: ${task.item_name} - Ποσότητα: ${task.quantity}</p>
+                        <p>Ημερομηνία Καταχώρησης: ${new Date(task.created_at).toLocaleString()}</p>
+                        <p>Ημερομηνία Ανάθεσης: ${task.assigned_at ? new Date(task.assigned_at).toLocaleString() : 'N/A'}</p>
+                        <button onclick="completeTask(${task.id})">Ολοκληρώθηκε</button>
+                        <button onclick="cancelTask(${task.id})">Ακύρωση</button>
+                    `;
+                    
+
+                }
+
+                taskList.appendChild(taskElement);
+            });
+        },
+        error: function (error) {
+            console.error('Σφάλμα κατά την φόρτωση των εργασιών:', error);
+        }
+    });
+}
+
+
+window.completeTask = function (taskId) {
+    if (confirm('Θέλεις να ολοκληρώσεις αυτή την εργασία;')) {
+        $.ajax({
+            url: 'complete_task.php', 
+            method: 'POST',
+            data: { id: taskId },
+            success: function (response) {
+                if (response.error) {
+                    alert(response.error);
+                } else {
+                    alert('Η εργασία ολοκληρώθηκε επιτυχώς.');
+                    window.location.reload();  
+                }
+            },
+            error: function (error) {
+                console.error('Σφάλμα κατά την ολοκλήρωση της εργασίας:', error);
+            }
+        });
+    }
+};
+window.cancelTask = function (taskId) {
+    if (confirm('Θέλεις να ακυρώσεις αυτή την εργασία;')) {
+        $.ajax({
+            url: 'cancel_task.php', 
+            method: 'POST',
+            data: { id: taskId },
+            success: function (response) {
+                if (response.error) {
+                    alert(response.error);
+                } else {
+                    alert('Η εργασία ακυρώθηκε επιτυχώς.');
+                    window.location.reload(); 
+                }
+            },
+            error: function (error) {
+                console.error('Σφάλμα κατά την ακύρωση της εργασίας:', error);
+            }
+        });
+    }
+};
+
+
+    
+  
+
+
+
+
+
+});
+</script>
+
+    
+</body>
+</html>
